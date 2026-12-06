@@ -8,6 +8,7 @@ from pathlib import Path
 import json
 import re
 import zipfile
+from local_assets import bundled_gallery_file
 from local_config import override_identity
 from private_files import check_widget, generated_path, private_path, secret_content
 
@@ -70,6 +71,12 @@ def write_widget_archive(output, root=ROOT, include_private=True, identity=None)
     """Create an unsigned archive without reading signing or device settings."""
     app = root / 'app'
     overlay = font_overlay(root, include_private)
+    replaces_gallery = False
+    if include_private:
+        # Owner-only logos, wallpapers and input tiles never enter a public export.
+        from local_assets import local_overlay
+        local, replaces_gallery = local_overlay(root)
+        overlay.update(local)
     if identity is not None:
         overlay['config.xml'] = override_identity((app / 'config.xml').read_bytes(), identity)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, allowZip64=False) as package:
@@ -87,6 +94,8 @@ def write_widget_archive(output, root=ROOT, include_private=True, identity=None)
                 raise ValueError('Private material in app source: ' + name)
             if name.startswith('assets/private-fonts/'):
                 raise ValueError('Private font binaries must stay in .local/, not app/.')
+            if replaces_gallery and name not in overlay and bundled_gallery_file(name):
+                continue
             if name not in overlay and is_runtime_source(name):
                 package.write(source, name)
         for name, source in sorted(overlay.items()):

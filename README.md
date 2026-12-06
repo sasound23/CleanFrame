@@ -36,6 +36,20 @@ The public preview uses the included Manrope, Geist and Newsreader fonts.
 
 The glass and blur are rendered ahead of time. The TV loads the finished images and uses transforms and opacity for focus feedback.
 
+## Your own logos, wallpapers and input tiles
+
+This fork adds three owner-only options. Their files stay on your Mac and are added at preview and package time, never to Git or a public export.
+
+- **Logos:** put images in `~/Pictures/CleanFrame Logos`, named after the tile (`YouTube TV.png`, `PS5.png`). Dark artwork on a light or transparent background becomes the icon shape.
+- **Wallpapers:** put up to 30 photos in `~/Pictures/CleanFrame Wallpapers`. They replace the bundled gallery and work with Rotation. Each photo is cropped to the centre 16:9.
+- **Input tiles:** list HDMI ports in `.local/local-assets.json`. Each one joins Home once, when there is room, and can be moved or removed with Arrange.
+
+```json
+{"inputs": [{"port": 2, "label": "PS5"}, {"port": 4, "label": "DVD"}]}
+```
+
+The same file can point `logos` and `wallpapers` at other folders. Logos and wallpapers need Pillow (`brew install pillow`). Restart the preview after changing them; package again to send them to the TV.
+
 ## Use a coding agent
 
 Open this repo in a local coding agent and give it a bounded change:

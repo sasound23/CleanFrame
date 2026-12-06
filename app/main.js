@@ -25,6 +25,15 @@
     { id: 'applemusic', name: 'Apple Music', mark: true, appId: 'org.tizen.apple.apple-music' }
   ];
   var PRIMARY = PRIMARY_APPS.map(function (a) { return a.id; }), APPS = PRIMARY_APPS.slice(), ALPHA = [];
+  /* Owner-only HDMI tiles and logos from .local/local-assets.json (empty in a public build). */
+  var LOCAL_ICONS = window.CleanFrameLocalIcons && typeof window.CleanFrameLocalIcons === 'object' ? window.CleanFrameLocalIcons : {};
+  var INPUTS = (Array.isArray(window.CleanFrameLocalInputs) ? window.CleanFrameLocalInputs : []).filter(function (x) {
+    return x && typeof x.port === 'number' && x.port >= 1 && x.port <= 8 && Math.floor(x.port) === x.port;
+  }).slice(0, 8).map(function (x) {
+    return { id: 'hdmi-' + x.port, appId: 'hdmi-' + x.port, name: (typeof x.label === 'string' && x.label ? x.label : 'HDMI ' + x.port).slice(0, 40), port: x.port, input: true, mark: false };
+  });
+  var INPUT_IDS = INPUTS.map(function (a) { return a.id; });
+  APPS = APPS.concat(INPUTS);
   var WALLS = window.CleanFrameWallpapers || [{ id: 'misty', name: 'Misty coast', tone: 'light', ut: { tr: 'mist', br: 'mist' }, frostVeil: .20 }];
   var ADAPTIVE_INK = window.CleanFrameAdaptiveInk || {};
   WALLS.forEach(function (w) { w.ut = w.ut || { tr: 'light', br: 'light' }; w.frostVeil = w.frostVeil || .12; });
@@ -115,7 +124,7 @@
   function log(text) { S.log.unshift('#' + (++S.logN) + ' ' + text); if (S.log.length > 10) S.log.pop(); }
 
   var maskSupport = 'webkitMaskImage' in document.documentElement.style || 'maskImage' in document.documentElement.style, markProbes = {};
-  function probeMark(id) {
+  function probeMark(id, src) {
     if (markProbes[id]) return;
     var im = new Image(); markProbes[id] = 'loading';
     im.onload = function () { markProbes[id] = 'ok'; };
@@ -123,21 +132,33 @@
       markProbes[id] = 'bad';
       Array.prototype.forEach.call(document.querySelectorAll('[data-mark="' + id + '"]'), function (el) { el.className += ' is-bad'; });
     };
-    im.src = ICONS + id + '.svg';
+    im.src = src;
+  }
+  /* A logo from the owner's logos folder, matched by tile name, app ID or tile ID. */
+  function localIcon(a) {
+    var keys = [a.name && a.name.replace(/\s+/g, ' ').trim().toLowerCase(), a.appId && a.appId.toLowerCase(), a.id && a.id.toLowerCase()], i, entry;
+    for (i = 0; i < keys.length; i++) {
+      entry = keys[i] && Object.prototype.hasOwnProperty.call(LOCAL_ICONS, keys[i]) ? LOCAL_ICONS[keys[i]] : null;
+      if (entry && typeof entry.src === 'string' && /^assets\/icons\/local-[a-z0-9-]+\.(png|svg)$/.test(entry.src)) return entry;
+    }
+    return null;
   }
   /* Optical placement is identical for the CSS mask and the image fallback. */
-  function markHtml(id, w, h, size) {
-    var m = window.FrameIconMetrics && window.FrameIconMetrics[id], st;
+  function markHtml(id, w, h, size, local) {
+    var src = local ? local.src : ICONS + id + '.svg', m = local ? local.m : window.FrameIconMetrics && window.FrameIconMetrics[id], st;
+    if (local) id = local.src.replace(/^.*\/|\.[a-z]+$/g, '');
     if (m) {
       var weight = clamp(Math.pow(0.45 / m.fill, 0.3), 0.84, 1.25);
       var k = Math.min(w / m.w, h / m.h, size * weight / Math.sqrt(m.w * m.h)), s = m.n * k;
       st = 'width:' + px(s) + ';height:' + px(s) + ';left:' + px(w / 2 - (m.x + m.w / 2) * k) + ';top:' + px(h / 2 - (m.y + m.h / 2) * k);
     } else st = 'width:' + w + 'px;height:' + h + 'px;left:0;top:0;object-fit:contain';
-    probeMark(id);
+    probeMark(id, src);
     return '<span class="mark' + (markProbes[id] === 'bad' ? ' is-bad' : '') + '" data-mark="' + id + '" style="width:' + w + 'px;height:' + h + 'px">'
-      + (maskSupport ? '<span class="mk" style="' + st + ';-webkit-mask-image:url(' + ICONS + id + '.svg);mask-image:url(' + ICONS + id + '.svg)"></span>' : '<img alt="" src="' + ICONS + id + '.svg" style="' + st + '">') + '</span>';
+      + (maskSupport ? '<span class="mk" style="' + st + ';-webkit-mask-image:url(' + src + ');mask-image:url(' + src + ')"></span>' : '<img alt="" src="' + src + '" style="' + st + '">') + '</span>';
   }
   function appMark(a, w, h, size) {
+    var local = localIcon(a);
+    if (local && (maskSupport || S.c.bg !== 'light')) return markHtml(a.id, w, h, size, local);
     if (a.mark && (maskSupport || S.c.bg !== 'light')) return markHtml(a.brand || a.id, w, h, size);
     var words = a.name.split(/\s+/), letters = words[0].charAt(0) + (words.length > 1 ? words[1].charAt(0) : '');
     return '<span class="mark monogram' + (a.icon ? ' native-icon' : '') + '" style="width:' + w + 'px;height:' + h + 'px;font-size:' + Math.round(size * .65) + 'px"><span>' + esc(letters.toUpperCase()) + '</span>'
@@ -339,6 +360,14 @@
       if (app(id)) h.push(id);
     });
     if (!h.length) h = PRIMARY.slice();
+    // Each configured input joins Home once, when there is room; a later removal sticks.
+    // A full Home leaves it in the Arrange list until a slot opens.
+    var seeded = (Array.isArray(s.inputsSeeded) ? s.inputsSeeded : []).filter(function (id) { return typeof id === 'string' && INPUT_IDS.indexOf(id) >= 0; });
+    INPUT_IDS.forEach(function (id) {
+      if (seeded.indexOf(id) >= 0) return;
+      if (h.indexOf(id) >= 0) { seeded.push(id); return; }
+      if (h.length < CAP) { h.push(id); seeded.push(id); }
+    });
     (Array.isArray(s.recent) ? s.recent : []).forEach(function (id) { if (safeId(id) && app(id) && h.indexOf(id) < 0 && recent.indexOf(id) < 0 && recent.length < 5) recent.push(id); });
     return {
       bg: pick(modern.bg, LOOK_VALUES.bg, legacyList ? 'dark' : 'photo'), layout: pick(modern.layout, LOOK_VALUES.layout, legacyList ? 'list' : 'dock'),
@@ -346,7 +375,7 @@
       focus: pick(modern.focus, LOOK_VALUES.focus, legacyList ? 'type' : 'glass'), material: pick(modern.material, LOOK_VALUES.material, 'soft'),
       font: pick(modern.font, LOOK_VALUES.font, 'manrope'), wall: wall(modern.wall || s.wallpaper) ? modern.wall || s.wallpaper : WALLS[0].id,
       home: h, recent: recent, lastApp: h.indexOf(s.lastApp) >= 0 ? s.lastApp : h[0],
-      mode: pick(s.mode, MODES.map(function (m) { return m.id; }), 'fixed')
+      mode: pick(s.mode, MODES.map(function (m) { return m.id; }), 'fixed'), inputsSeeded: seeded
     };
   }
   function serialise(c) {
@@ -357,7 +386,7 @@
     out.appRecords = [];
     c.home.concat(c.recent).forEach(function (key) {
       var a = app(key);
-      if (a && PRIMARY.indexOf(key) < 0 && !out.appRecords.some(function (r) { return r.id === key; })) out.appRecords.push({ id: a.id, appId: a.appId, name: a.name, brand: a.brand || '', icon: a.icon || '' });
+      if (a && !a.input && PRIMARY.indexOf(key) < 0 && !out.appRecords.some(function (r) { return r.id === key; })) out.appRecords.push({ id: a.id, appId: a.appId, name: a.name, brand: a.brand || '', icon: a.icon || '' });
     });
     return out;
   }
@@ -371,7 +400,7 @@
   }
   function clearSession() { S.undo = []; S.removedAt = {}; S.note = null; S.err = null; }
   function begin() { S.note = null; }
-  function next(home, recent) { var c = lookOf(S.c); c.home = home; c.recent = recent; c.lastApp = S.c.lastApp; c.mode = S.c.mode; return c; }
+  function next(home, recent) { var c = lookOf(S.c); c.home = home; c.recent = recent; c.lastApp = S.c.lastApp; c.mode = S.c.mode; c.inputsSeeded = (S.c.inputsSeeded || []).slice(); return c; }
   function snap() { return { home: S.c.home.slice(), recent: S.c.recent.slice() }; }
   function pushRecent(list, id) { return [id].concat(without(list, id)).slice(0, 5); }
   function write(c, label) {
@@ -461,7 +490,8 @@
     if (!a || busy) return;
     if (S.c.home.indexOf(id) >= 0) { c = next(S.c.home.slice(), S.c.recent.slice()); c.lastApp = id; write(c, 'Last app'); }
     S.press = id; S.lastLaunch = a.name;
-    perform(a.name, function (done) { FrameDevice.launchApp(a.appId, done); });
+    if (a.input) perform(a.name, function (done) { FrameDevice.setSource(a.port, done); });
+    else perform(a.name, function (done) { FrameDevice.launchApp(a.appId, done); });
   }
   function refreshCatalog() {
     var request, oldFocus;
@@ -483,6 +513,7 @@
         a.name = PRIMARY.indexOf(id) >= 0 ? PRIMARY_APPS[PRIMARY.indexOf(id)].name : String(entry.name).slice(0, 160);
         ALPHA.push(id);
       });
+      INPUT_IDS.forEach(function (id) { if (ALPHA.indexOf(id) < 0) ALPHA.push(id); });
       ALPHA.sort(function (a, b) { return app(a).name.toLowerCase().localeCompare(app(b).name.toLowerCase()); });
       catalog.loaded = true; catalog.error = null; catalog.revision++;
       if (top().id === 'apps' && oldFocus && ALPHA.indexOf(oldFocus) >= 0) top().f.i = ALPHA.indexOf(oldFocus);
