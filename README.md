@@ -42,10 +42,11 @@ This fork adds three owner-only options. Their files stay on your Mac and are ad
 
 - **Logos:** put images in `~/Pictures/CleanFrame Logos`, named after the tile (`YouTube TV.png`, `PS5.png`). Dark artwork on a light or transparent background becomes the icon shape.
 - **Wallpapers:** put up to 30 photos in `~/Pictures/CleanFrame Wallpapers`. They replace the bundled gallery and work with Rotation. Each photo is cropped to the centre 16:9.
+- **Tile names:** map the TV's app name to a shorter one in `.local/local-assets.json`, such as `"names": {"Plex - Free Movies and TV": "Plex"}`. Logos match either name.
 - **Input tiles:** list HDMI ports in `.local/local-assets.json`. Each one joins Home once, when there is room, and can be moved or removed with Arrange.
 
 ```json
-{"inputs": [{"port": 2, "label": "PS5"}, {"port": 4, "label": "DVD"}]}
+{"inputs": [{"port": 2, "label": "PS5"}, {"port": 4, "label": "DVD"}], "names": {"Plex - Free Movies and TV": "Plex"}}
 ```
 
 The same file can point `logos` and `wallpapers` at other folders. Logos and wallpapers need Pillow (`brew install pillow`). Restart the preview after changing them; package again to send them to the TV.

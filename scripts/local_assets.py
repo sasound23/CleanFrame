@@ -7,11 +7,13 @@ the settings live in ignored .local/local-assets.json:
     {
       "logos": "~/Pictures/CleanFrame Logos",
       "wallpapers": "~/Pictures/CleanFrame Wallpapers",
-      "inputs": [{"port": 2, "label": "PS5"}, {"port": 4, "label": "DVD"}]
+      "inputs": [{"port": 2, "label": "PS5"}, {"port": 4, "label": "DVD"}],
+      "names": {"Plex - Free Movies and TV": "Plex"}
     }
 
 Logos: a file named after an app or input ("YouTube TV.png", "PS5.png")
-replaces that tile's icon. Dark artwork on a light or transparent background
+replaces that tile's icon.
+Names: "names" maps the TV's app name (or app ID) to the name shown on the tile. Dark artwork on a light or transparent background
 becomes the icon shape; light artwork on transparency keeps its alpha.
 
 Wallpapers: when the folder holds photos, they replace the bundled gallery.
@@ -26,7 +28,7 @@ import json
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULTS = {'logos': '~/Pictures/CleanFrame Logos', 'wallpapers': '~/Pictures/CleanFrame Wallpapers', 'inputs': []}
+DEFAULTS = {'logos': '~/Pictures/CleanFrame Logos', 'wallpapers': '~/Pictures/CleanFrame Wallpapers', 'inputs': [], 'names': {}}
 LOGO_TYPES = {'.png', '.jpg', '.jpeg', '.webp', '.svg'}
 PHOTO_TYPES = {'.png', '.jpg', '.jpeg', '.webp', '.heic'}
 MAX_WALLPAPERS = 30
@@ -66,6 +68,11 @@ def load_config(root=ROOT):
             continue
         inputs.append({'port': port, 'label': label})
     config['inputs'] = inputs[:MAX_INPUTS]
+    names = {}
+    for key, value in (config['names'] if isinstance(config['names'], dict) else {}).items():
+        if isinstance(key, str) and key.strip() and isinstance(value, str) and value.strip():
+            names[key.strip()[:160]] = value.strip()[:40]
+    config['names'] = names
     return config
 
 
@@ -321,7 +328,8 @@ def local_overlay(root=ROOT):
     assets.update(walls)
     assets['assets/local-assets.js'] = ('/* Owner-only tiles and logos. Generated at build time. */\n'
                                         'window.CleanFrameLocalIcons = ' + json.dumps(icons) + ';\n'
-                                        'window.CleanFrameLocalInputs = ' + json.dumps(config['inputs']) + ';\n').encode()
+                                        'window.CleanFrameLocalInputs = ' + json.dumps(config['inputs']) + ';\n'
+                                        'window.CleanFrameLocalNames = ' + json.dumps(config['names']) + ';\n').encode()
     return assets, catalog is not None
 
 

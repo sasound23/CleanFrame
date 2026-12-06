@@ -33,7 +33,24 @@
     return { id: 'hdmi-' + x.port, appId: 'hdmi-' + x.port, name: (typeof x.label === 'string' && x.label ? x.label : 'HDMI ' + x.port).slice(0, 40), port: x.port, input: true, mark: false };
   });
   var INPUT_IDS = INPUTS.map(function (a) { return a.id; });
+  /* Owner-chosen tile names, keyed by the TV's app name or app ID. */
+  var LOCAL_NAMES = {};
+  (function (names) {
+    if (!names || typeof names !== 'object') return;
+    Object.keys(names).forEach(function (key) {
+      if (typeof names[key] === 'string' && names[key].trim()) LOCAL_NAMES[key.replace(/\s+/g, ' ').trim().toLowerCase()] = names[key].trim().slice(0, 40);
+    });
+  }(window.CleanFrameLocalNames));
+  function nameKey(value) { return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().toLowerCase() : ''; }
+  function applyName(a) {
+    var original = a.tvName || a.name, keys = [nameKey(original), nameKey(a.appId)], i;
+    for (i = 0; i < keys.length; i++) {
+      if (keys[i] && Object.prototype.hasOwnProperty.call(LOCAL_NAMES, keys[i])) { a.tvName = original; a.name = LOCAL_NAMES[keys[i]]; return a; }
+    }
+    return a;
+  }
   APPS = APPS.concat(INPUTS);
+  APPS.forEach(applyName);
   var WALLS = window.CleanFrameWallpapers || [{ id: 'misty', name: 'Misty coast', tone: 'light', ut: { tr: 'mist', br: 'mist' }, frostVeil: .20 }];
   var ADAPTIVE_INK = window.CleanFrameAdaptiveInk || {};
   WALLS.forEach(function (w) { w.ut = w.ut || { tr: 'light', br: 'light' }; w.frostVeil = w.frostVeil || .12; });
@@ -136,7 +153,7 @@
   }
   /* A logo from the owner's logos folder, matched by tile name, app ID or tile ID. */
   function localIcon(a) {
-    var keys = [a.name && a.name.replace(/\s+/g, ' ').trim().toLowerCase(), a.appId && a.appId.toLowerCase(), a.id && a.id.toLowerCase()], i, entry;
+    var keys = [nameKey(a.name), nameKey(a.tvName), nameKey(a.appId), nameKey(a.id)], i, entry;
     for (i = 0; i < keys.length; i++) {
       entry = keys[i] && Object.prototype.hasOwnProperty.call(LOCAL_ICONS, keys[i]) ? LOCAL_ICONS[keys[i]] : null;
       if (entry && typeof entry.src === 'string' && /^assets\/icons\/local-[a-z0-9-]+\.(png|svg)$/.test(entry.src)) return entry;
@@ -352,7 +369,7 @@
     var legacyList = s.theme === 'list', h = [], recent = [], records = Array.isArray(s.appRecords) ? s.appRecords : [];
     records.slice(0, 256).forEach(function (a) {
       if (!a || !safeId(a.id) || !safeId(a.appId) || typeof a.name !== 'string' || !a.name.trim() || app(a.id)) return;
-      APPS.push({ id: a.id, appId: a.appId, name: a.name.slice(0, 160), brand: ['hbomax', 'spotify', 'tubi'].indexOf(a.brand) >= 0 ? a.brand : '', mark: ['hbomax', 'spotify', 'tubi'].indexOf(a.brand) >= 0, icon: safeIcon(a.icon) });
+      APPS.push(applyName({ id: a.id, appId: a.appId, name: a.name.slice(0, 160), brand: ['hbomax', 'spotify', 'tubi'].indexOf(a.brand) >= 0 ? a.brand : '', mark: ['hbomax', 'spotify', 'tubi'].indexOf(a.brand) >= 0, icon: safeIcon(a.icon) }));
     });
     (Array.isArray(s.home) ? s.home : Array.isArray(s.dock) ? s.dock : []).forEach(function (id) {
       if (!safeId(id) || h.indexOf(id) >= 0 || h.length >= CAP) return;
@@ -511,6 +528,7 @@
         a.appId = entry.appId; a.brand = entry.brand || ''; a.mark = !!entry.brand;
         a.icon = safeIcon(entry.icon);
         a.name = PRIMARY.indexOf(id) >= 0 ? PRIMARY_APPS[PRIMARY.indexOf(id)].name : String(entry.name).slice(0, 160);
+        a.tvName = null; applyName(a);
         ALPHA.push(id);
       });
       INPUT_IDS.forEach(function (id) { if (ALPHA.indexOf(id) < 0) ALPHA.push(id); });
