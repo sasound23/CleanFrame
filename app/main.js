@@ -47,6 +47,13 @@
     for (i = 0; i < keys.length; i++) {
       if (keys[i] && Object.prototype.hasOwnProperty.call(LOCAL_NAMES, keys[i])) { a.tvName = original; a.name = LOCAL_NAMES[keys[i]]; return a; }
     }
+    // A key ending in * matches any TV name or app ID that starts with the rest of the key.
+    Object.keys(LOCAL_NAMES).some(function (key) {
+      var prefix = key.slice(0, -1);
+      if (key.charAt(key.length - 1) !== '*' || !prefix) return false;
+      if (keys.some(function (k) { return k && k.indexOf(prefix) === 0; })) { a.tvName = original; a.name = LOCAL_NAMES[key]; return true; }
+      return false;
+    });
     return a;
   }
   APPS = APPS.concat(INPUTS);
