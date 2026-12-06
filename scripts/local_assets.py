@@ -8,7 +8,8 @@ the settings live in ignored .local/local-assets.json:
       "logos": "~/Pictures/CleanFrame Logos",
       "wallpapers": "~/Pictures/CleanFrame Wallpapers",
       "inputs": [{"port": 2, "label": "PS5"}, {"port": 4, "label": "DVD"}],
-      "names": {"Plex - Free Movies and TV": "Plex"}
+      "names": {"Plex - Free Movies and TV": "Plex"},
+      "artIdleMinutes": 10
     }
 
 Logos: a file named after an app or input ("YouTube TV.png", "PS5.png")
@@ -28,7 +29,7 @@ import json
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULTS = {'logos': '~/Pictures/CleanFrame Logos', 'wallpapers': '~/Pictures/CleanFrame Wallpapers', 'inputs': [], 'names': {}}
+DEFAULTS = {'logos': '~/Pictures/CleanFrame Logos', 'wallpapers': '~/Pictures/CleanFrame Wallpapers', 'inputs': [], 'names': {}, 'artIdleMinutes': 0}
 LOGO_TYPES = {'.png', '.jpg', '.jpeg', '.webp', '.svg'}
 PHOTO_TYPES = {'.png', '.jpg', '.jpeg', '.webp', '.heic'}
 MAX_WALLPAPERS = 30
@@ -73,6 +74,8 @@ def load_config(root=ROOT):
         if isinstance(key, str) and key.strip() and isinstance(value, str) and value.strip():
             names[key.strip()[:160]] = value.strip()[:40]
     config['names'] = names
+    idle = config['artIdleMinutes']
+    config['artIdleMinutes'] = idle if isinstance(idle, int) and not isinstance(idle, bool) and 1 <= idle <= 240 else 0
     return config
 
 
@@ -329,7 +332,8 @@ def local_overlay(root=ROOT):
     assets['assets/local-assets.js'] = ('/* Owner-only tiles and logos. Generated at build time. */\n'
                                         'window.CleanFrameLocalIcons = ' + json.dumps(icons) + ';\n'
                                         'window.CleanFrameLocalInputs = ' + json.dumps(config['inputs']) + ';\n'
-                                        'window.CleanFrameLocalNames = ' + json.dumps(config['names']) + ';\n').encode()
+                                        'window.CleanFrameLocalNames = ' + json.dumps(config['names']) + ';\n'
+                                        'window.CleanFrameLocalArtIdle = ' + json.dumps(config['artIdleMinutes']) + ';\n').encode()
     return assets, catalog is not None
 
 

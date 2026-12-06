@@ -43,6 +43,7 @@ This fork adds three owner-only options. Their files stay on your Mac and are ad
 - **Logos:** put images in `~/Pictures/CleanFrame Logos`, named after the tile (`YouTube TV.png`, `PS5.png`). Dark artwork on a light or transparent background becomes the icon shape.
 - **Wallpapers:** put up to 30 photos in `~/Pictures/CleanFrame Wallpapers`. They replace the bundled gallery and work with Rotation. Each photo is cropped to the centre 16:9.
 - **Tile names:** map the TV's app name to a shorter one in `.local/local-assets.json`, such as `"names": {"Plex - Free Movies and TV": "Plex"}`. A key ending in `*`, such as `"Plex*"`, matches any app whose TV name starts with it. Logos match either name.
+- **Art Mode after idle:** `"artIdleMinutes": 10` in `.local/local-assets.json` opens Art Mode after 10 minutes on Home with no button presses (1–240; leave it out to turn it off).
 - **Input tiles:** list HDMI ports in `.local/local-assets.json`. Each one joins Home once, when there is room, and can be moved or removed with Arrange.
 
 ```json

@@ -1918,8 +1918,17 @@
     pointAt(el);
   });
   var heldKeys = {};
+  /* Owner option: return to Art Mode after this many idle minutes on Home (0 turns it off). */
+  var ART_IDLE = typeof window.CleanFrameLocalArtIdle === 'number' && window.CleanFrameLocalArtIdle >= 1 && window.CleanFrameLocalArtIdle <= 240 ? Math.round(window.CleanFrameLocalArtIdle) : 0, lastInput = Date.now();
+  function touched() { lastInput = Date.now(); }
+  if (ART_IDLE) window.setInterval(function () {
+    if (document.hidden || busy || S.stack.length > 1 || S.pending || Date.now() - lastInput < ART_IDLE * 60000) return;
+    touched();
+    FrameDevice.art(function () {});
+  }, 30000);
   document.addEventListener('keydown', function (ev) {
     var code = ev.keyCode, k = KEYS[code];
+    touched();
     if (code === 9) { ev.preventDefault(); return; }
     if (!k || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     ev.preventDefault();
@@ -1933,7 +1942,7 @@
     heldKeys = {};
     if (document.hidden) { FrameDevice.cancelSource(); pauseRotation(); clearTimeout(clockTimer); }
     else {
-      release();
+      release(); touched();
       if (S.c.bg === 'photo' && !S.pending && !S.previewBundle && (!committedBundle || S.bundleKey !== bundleKey(S.c))) setLook({}, { transient: true, startup: true });
       refreshInputsOnReturn(); after(); updateClock(); focusStage();
     }

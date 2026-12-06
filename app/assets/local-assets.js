@@ -2,3 +2,4 @@
 window.CleanFrameLocalIcons = {};
 window.CleanFrameLocalInputs = [];
 window.CleanFrameLocalNames = {};
+window.CleanFrameLocalArtIdle = 0;
